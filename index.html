@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日常爬蟲工作紀錄系統 (即時連動 Google 試算表)</title>
+    <style>
+        :root {
+            --primary-color: #2e7d32;
+            --primary-light: #e8f5e9;
+            --accent-color: #388e3c;
+            --bg-color: #f4f6f4;
+            --card-bg: #ffffff;
+            --text-color: #2c3e50;
+            --border-color: #dcdde1;
+            --shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container { max-width: 800px; margin: 0 auto; }
+
+        header {
+            text-align: center; margin-bottom: 25px;
+            background: linear-gradient(135deg, #2e7d32, #1b5e20);
+            color: white; padding: 30px 20px; border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+        }
+
+        header h1 { font-size: 26px; margin-bottom: 10px; }
+        header p { font-size: 14px; opacity: 0.9; }
+
+        .date-container {
+            background: var(--card-bg); padding: 15px; border-radius: 12px;
+            margin-bottom: 20px; box-shadow: var(--shadow);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+
+        .date-label { font-weight: bold; color: var(--primary-color); }
+
+        input[type="date"] {
+            padding: 8px 12px; border: 1px solid var(--border-color);
+            border-radius: 6px; font-size: 15px; color: var(--text-color);
+        }
+
+        .progress-box {
+            background: var(--card-bg); padding: 15px; border-radius: 12px;
+            margin-bottom: 20px; box-shadow: var(--shadow);
+        }
+
+        .progress-text { display: flex; justify-content: space-between; font-size: 14px; font-weight: bold; margin-bottom: 8px; }
+        .progress-bar-bg { background: #e0e0e0; height: 12px; border-radius: 6px; overflow: hidden; }
+        .progress-bar-fill { background: linear-gradient(90deg, #4caf50, #2e7d32); height: 100%; width: 0%; transition: width 0.3s ease; }
+
+        .pet-card {
+            background: var(--card-bg); border-radius: 14px; padding: 20px;
+            margin-bottom: 20px; box-shadow: var(--shadow); border-left: 5px solid var(--border-color);
+        }
+
+        .pet-card.active-complete { border-left-color: #4caf50; background-color: #fbfdfb; }
+        .pet-header { font-size: 18px; font-weight: 700; color: #1b5e20; margin-bottom: 15px; padding-bottom: 8px; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; }
+        .status-badge { font-size: 12px; padding: 3px 8px; border-radius: 12px; background: #eee; color: #666; }
+        .pet-card.active-complete .status-badge { background: var(--primary-light); color: var(--primary-color); font-weight: bold; }
+
+        .checklist-group { display: grid; grid-template-columns: 1fr; gap: 12px; }
+        .check-item { display: flex; flex-direction: column; background: #fafafa; padding: 12px; border-radius: 8px; border: 1px solid #f0f0f0; }
+        .check-label { display: flex; align-items: center; cursor: pointer; font-weight: 500; font-size: 16px; }
+        .check-label input[type="checkbox"] { width: 18px; height: 18px; margin-right: 12px; accent-color: var(--primary-color); }
+
+        .input-area { margin-top: 10px; padding-left: 30px; display: none; }
+        .input-area.show { display: block; }
+        .input-area input[type="text"] { width: 100%; padding: 8px 12px; border: 1px solid var(--border-color); border-radius: 6px; font-size: 14px; }
+
+        .actions-panel { margin-top: 30px; margin-bottom: 40px; }
+        
+        button {
+            width: 100%; padding: 16px; border: none; border-radius: 8px;
+            font-size: 18px; font-weight: bold; cursor: pointer; background-color: var(--primary-color);
+            color: white; box-shadow: 0 4px 14px rgba(46, 125, 50, 0.3); transition: all 0.2s;
+        }
+
+        button:hover { background-color: #1b5e20; transform: translateY(-1px); }
+        button:disabled { background-color: #a0aec0; cursor: not-allowed; box-shadow: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>🦎 日常工作紀錄系統</h1>
+        <p>數據將即時同步至 Google 試算表 Excel</p>
+    </header>
+
+    <div class="date-container">
+        <span class="date-label">紀錄日期：</span>
+        <input type="date" id="log-date">
+    </div>
+
+    <div class="progress-box">
+        <div class="progress-text">
+            <span>今日完成進度</span>
+            <span id="progress-percent">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+            <div class="progress-bar-fill" id="progress-bar"></div>
+        </div>
+    </div>
+
+    <form id="checklist-form" onsubmit="event.preventDefault();">
+        
+        <div class="pet-card" id="card-chameleon">
+            <div class="pet-header"><span>第一項：變色龍</span><span class="status-badge">未完成</span></div>
+            <div class="checklist-group">
+                <div class="check-item">
+                    <label class="check-label"><input type="checkbox" data-pet="變色龍" data-task="餵食" onchange="handleCheckChange(this, 'chameleon-feed')"> 餵食 (需填寫詳細內容)</label>
+                    <div class="input-area" id="chameleon-feed"><input type="text" placeholder="請輸入餵食內容"></div>
+                </div>
+                <div class="check-item">
+                    <label class="check-label"><input type="checkbox" data-pet="變色龍" data-task="磅重" onchange="handleCheckChange(this, 'chameleon-weight')"> 磅重 (需填寫重量)</label>
+                    <div class="input-area" id="chameleon-weight"><input type="text" placeholder="請輸入重量"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="pet-card" id="card-snake">
+            <div class="pet-header"><span>第二項：蛇</span><span class="status-badge">未完成</span></div>
+            <div class="checklist-group">
+                <div class="check-item"><label class="check-label"><input type="checkbox" data-pet="蛇" data-task="換水" onchange="updateProgress()"> 換水</label></div>
+                <div class="check-item"><label class="check-label"><input type="checkbox" data-pet="蛇" data-task="噴水" onchange="updateProgress()"> 噴水</label></div>
+                <div class="check-item">
+                    <label class="check-label"><input type="checkbox" data-pet="蛇" data-task="餵食" onchange="handleCheckChange(this, 'snake-feed')"> 餵食 (需填寫詳細內容)</label>
+                    <div class="input-area" id="snake-feed"><input type="text" placeholder="請輸入餵食內容"></div>
+                </div>
+                <div class="check-item"><label class="check-label"><input type="checkbox" data-pet="蛇" data-task="清潔" onchange="updateProgress()"> 清潔</label></div>
+                <div class="check-item">
+                    <label class="check-label"><input type="checkbox" data-pet="蛇" data-task="磅重" onchange="handleCheckChange(this, 'snake-weight')"> 磅重 (需填寫重量)</label>
+                    <div class="input-area" id="snake-weight"><input type="text" placeholder="請輸入重量"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="pet-card" id="card-lizard">
+            <div class="pet-header"><span>第三項：龍蜥</span><span class="status-badge">未完成</span></div>
+            <div class="checklist-group">
+                <div class="check-item"><label class="check-label"><input type="checkbox" data-pet="龍蜥" data-task="換水" onchange="updateProgress()"> 換水</label></div>
+                <div class="check-item">
+                    <label class="check-label"><input type="checkbox" data-pet="龍蜥" data-task="餵食" onchange="handleCheckChange(this, 'lizard-feed')"> 餵食 (需填寫詳細內容)</label>
+                    <div class="input-area" id="lizard-feed"><input type="text" placeholder="請輸入餵食內容"></div>
+                </div>
+                <div class="check-item"><label class="check-label"><input type="checkbox" data-pet="龍蜥" data-task="清潔" onchange="updateProgress()"> 清潔</label></div>
+                <div class="check-item">
+                    <label class="check-label"><input type="checkbox" data-pet="龍蜥" data-task="磅重" onchange="handleCheckChange(this, 'lizard-weight')"> 磅重 (需填寫重量)</label>
+                    <div class="input-area" id="lizard-weight"><input type="text" placeholder="請輸入重量"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="pet-card" id="card-turtle">
+            <div class="pet-header"><span>第四項：眼斑水龜</span><span class="status-badge">未完成</span></div>
+            <div class="checklist-group">
+                <div class="check-item"><label class="check-label"><input type="checkbox" data-pet="眼斑水龜" data-task="換水" onchange="updateProgress()"> 換水</label></div>
+                <div class="check-item">
+                    <label class="check-label"><input type="checkbox" data-pet="眼斑水龜" data-task="餵食" onchange="handleCheckChange(this, 'turtle-feed')"> 餵食 (需填寫詳細內容)</label>
+                    <div class="input-area" id="turtle-feed"><input type="text" placeholder="請輸入餵食內容"></div>
+                </div>
+                <div class="check-item">
+                    <label class="check-label"><input type="checkbox" data-pet="眼斑水龜" data-task="磅重" onchange="handleCheckChange(this, 'turtle-weight')"> 磅重 (需填寫重量)</label>
+                    <div class="input-area" id="turtle-weight"><input type="text" placeholder="請輸入重量"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="pet-card" id="card-beardie">
+            <div class="pet-header"><span>第五項：鬆獅蜥蝪</span><span class="status-badge">未完成</span></div>
+            <div class="checklist-group">
+                <div class="check-item">
+                    <label class="check-label"><input type="checkbox" data-pet="鬆獅蜥蝪" data-task="餵食" onchange="handleCheckChange(this, 'beardie-feed')"> 餵食 (需填寫詳細內容)</label>
+                    <div class="input-area" id="beardie-feed"><input type="text" placeholder="請輸入餵食內容"></div>
+                </div>
+                <div class="check-item">
+                    <label class="check-label"><input type="checkbox" data-pet="鬆獅蜥蝪" data-task="磅重" onchange="handleCheckChange(this, 'beardie-weight')"> 磅重 (需填寫重量)</label>
+                    <div class="input-area" id="beardie-weight"><input type="text" placeholder="請輸入重量"></div>
+                </div>
+                <div class="check-item"><label class="check-label"><input type="checkbox" data-pet="鬆獅蜥蝪" data-task="浸水" onchange="updateProgress()"> 浸水</label></div>
+            </div>
+        </div>
+
+        <div class="pet-card" id="card-tortoise">
+            <div class="pet-header"><span>第六項：紅腿象龜</span><span class="status-badge">未完成</span></div>
+            <div class="checklist-group">
+                <div class="check-item">
+                    <label class="check-label"><input type="checkbox" data-pet="紅腿象龜" data-task="餵食" onchange="handleCheckChange(this, 'tortoise-feed')"> 餵食 (需填寫詳細內容)</label>
+                    <div class="input-area" id="tortoise-feed"><input type="text" placeholder="請輸入餵食內容"></div>
+                </div>
+                <div class="check-item">
+                    <label class="check-label"><input type="checkbox" data-pet="紅腿象龜" data-task="磅重" onchange="handleCheckChange(this, 'tortoise-weight')"> 磅重 (需填寫重量)</label>
+                    <div class="input-area" id="tortoise-weight"><input type="text" placeholder="請輸入重量"></div>
+                </div>
+                <div class="check-item"><label class="check-label"><input type="checkbox" data-pet="紅腿象龜" data-task="浸水" onchange="updateProgress()"> 浸水</label></div>
+            </div>
+        </div>
+
+        <div class="actions-panel">
+            <button type="button" id="btn-send" onclick="sendToGoogleSheets()">🚀 送出資料到 Google 試算表</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('log-date').value = new Date().toISOString().split('T')[0];
+        updateProgress();
+    });
+
+    function handleCheckChange(checkbox, inputId) {
+        const inputArea = document.getElementById(inputId);
+        if (checkbox.checked) {
+            inputArea.classList.add('show');
+            inputArea.querySelector('input').focus();
+        } else {
+            inputArea.classList.remove('show');
+            inputArea.querySelector('input').value = '';
+        }
+        updateProgress();
+    }
+
+    function updateProgress() {
+        const cards = document.querySelectorAll('.pet-card');
+        let totalItems = 0, checkedItems = 0;
+
+        cards.forEach(card => {
+            const checkboxes = card.querySelectorAll('input[type="checkbox"]');
+            const badge = card.querySelector('.status-badge');
+            let cardComplete = true, cardHasChecked = false;
+
+            checkboxes.forEach(cb => {
+                totalItems++;
+                if (cb.checked) {
+                    cardHasChecked = true;
+                    const inputArea = cb.closest('.check-item').querySelector('.input-area');
+                    if (inputArea && inputArea.querySelector('input').value.trim() === '') {
+                        cardComplete = false;
+                    } else { checkedItems++; }
+                } else { cardComplete = false; }
+            });
+
+            if (cardComplete && checkboxes.length > 0) {
+                card.classList.add('active-complete'); badge.innerText = '已完成';
+            } else {
+                card.classList.remove('active-complete'); badge.innerText = cardHasChecked ? '進行中' : '未完成';
+            }
+        });
+
+        const percent = totalItems > 0 ? Math.round((checkedItems / totalItems) * 100) : 0;
+        document.getElementById('progress-bar').style.width = percent + '%';
+        document.getElementById('progress-percent').innerText = percent + '%';
+    }
+
+    document.querySelectorAll('.input-area input').forEach(input => {
+        input.addEventListener('input', updateProgress);
+    });
+
+    // === 將資料非同步發送到 Google 表單後台 ===
+    async function sendToGoogleSheets() {
+        const dateStr = document.getElementById('log-date').value;
+        const checkboxes = document.querySelectorAll('input[type="checkbox"]');
+        
+        // === 請在此修改您的 Google 表單設定 ===
+        const GOOGLE_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLScQ6eaHJ1IDhVFo-Pfj9jNgK-fIKVuSz1L7mpZkJAZmUqDiqQ/formResponse"; 
+        const ENTRY_DATE = "entry.1315702052";      // 日期欄位 ID
+        const ENTRY_PET = "entry.1929655165";       // 寵物項目欄位 ID
+        const ENTRY_TASK = "entry.1262855051";      // 工作項目欄位 ID
+        const ENTRY_DETAIL = "entry.330131935";    // 詳細紀錄欄位 ID
+        // ===================================
+
+        if(GOOGLE_FORM_URL.includes("XXXXXXXXXXXXX")) {
+            alert("請先修改程式碼底部的 Google 表單設定（填入您的表單網址與 entry ID）！");
+            return;
+        }
+
+        let sendCount = 0;
+        const btn = document.getElementById('btn-send');
+        btn.disabled = true;
+        btn.innerText = "資料傳送中，請稍候...";
+
+        // 撈出所有有勾選的項目，一筆一筆送出
+        for (let cb of checkboxes) {
+            if (cb.checked) {
+                const pet = cb.getAttribute('data-pet');
+                const task = cb.getAttribute('data-task');
+                const inputArea = cb.closest('.check-item').querySelector('.input-area');
+                let detail = '✓ 已完成';
+                
+                if (inputArea) {
+                    detail = inputArea.querySelector('input').value.trim() || '✓ 已完成';
+                }
+
+                // 建立表單數據
+                const formData = new FormData();
+                formData.append(ENTRY_DATE, dateStr);
+                formData.append(ENTRY_PET, pet);
+                formData.append(ENTRY_TASK, task);
+                formData.append(ENTRY_DETAIL, detail);
+
+                try {
+                    // 利用 no-cors 模式避開跨網域限制，直接強行寫入 Google 表單
+                    await fetch(GOOGLE_FORM_URL, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        body: formData
+                    });
+                    sendCount++;
+                } catch (error) {
+                    console.error("傳送失敗項目:", pet, task, error);
+                }
+            }
+        }
+
+        if (sendCount > 0) {
+            alert(`成功將 ${sendCount} 筆工作紀錄即時同步至 Google 試算表！`);
+            document.getElementById('checklist-form').reset();
+            document.querySelectorAll('.input-area').forEach(el => el.classList.remove('show'));
+            updateProgress();
+        } else {
+            alert("未偵測到勾選的項目，請先勾選再送出！");
+        }
+        
+        btn.disabled = false;
+        btn.innerText = "🚀 送出資料到 Google 試算表";
+    }
+</script>
+</body>
+</html>
