@@ -1,354 +1,280 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-HK">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>名偵探柯南 TCG 卡牌資料庫</title>
-    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <title>每月當值表自動生成器</title>
     <style>
-        :root {
-            --color-green: #2e7d32;
-            --color-blue: #1565c0;
-            --color-red: #c62828;
-            --color-white: #ffffff;
-            --bg-body: #f4f6f9;
-            --text-main: #2c3e50;
-        }
-
         body {
-            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
-            background-color: var(--bg-body);
-            color: var(--text-main);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f7fa;
+            color: #333;
             margin: 0;
             padding: 20px;
         }
-
-        header {
-            text-align: center;
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1, h2 {
+            color: #2c3e50;
+        }
+        .setup-section, .input-section, .result-section {
             margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #e2e8f0;
         }
-
-        h1 {
-            color: #1a252f;
-            margin-bottom: 5px;
+        label {
+            font-weight: bold;
+            display: block;
+            margin-bottom: 8px;
         }
-
-        /* 搜尋與篩選控制區 */
-        .filter-container {
-            background: white;
-            padding: 15px 20px;
-            border-radius: 12px;
-            box-shadow: 0 2px 12px rgba(0,0,0,0.05);
-            max-width: 1200px;
-            margin: 0 auto 30px auto;
+        input[type="month"] {
+            padding: 8px;
+            font-size: 16px;
+            border-radius: 4px;
+            border: 1px solid #cbd5e1;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        .slot-row {
+            display: flex;
+            align-items: center;
+            background: #f8fafc;
+            padding: 12px;
+            margin-bottom: 8px;
+            border-radius: 6px;
+            border-left: 4px solid #3498db;
+        }
+        .slot-date {
+            width: 250px;
+            font-weight: bold;
+        }
+        .slot-input {
+            flex-grow: 1;
+        }
+        .slot-input input {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            border: 1px solid #cbd5e1;
+            padding: 12px;
+            text-align: left;
+        }
+        th {
+            background-color: #f1f5f9;
+        }
+        .stats-list {
+            list-style: none;
+            padding: 0;
             display: flex;
             flex-wrap: wrap;
             gap: 15px;
-            align-items: center;
         }
-
-        .search-input {
-            padding: 8px 12px;
-            border: 1px solid #ddd;
-            border-radius: 6px;
-            flex: 1;
-            min-width: 200px;
-            font-size: 1rem;
-        }
-
-        .filter-select {
-            padding: 8px 12px;
-            border: 1px solid #ddd;
-            border-radius: 6px;
-            background: white;
-            font-size: 1rem;
-            cursor: pointer;
-        }
-
-        /* 卡牌網格排版（自動適應螢幕大小） */
-        .card-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            gap: 25px;
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-
-        /* 單張卡牌外框 */
-        .card-item {
-            background: white;
-            border-radius: 14px;
-            overflow: hidden;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
-            border: 1px solid #eef2f5;
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
-
-        .card-item:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 8px 25px rgba(0,0,0,0.15);
-        }
-
-        /* 圖片區 */
-        .card-img-wrap {
-            position: relative;
-            width: 100%;
-            aspect-ratio: 1 / 1;
-            background: #eceff1;
-        }
-
-        .card-img-wrap img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-
-        /* 費用標籤 */
-        .cost-tag {
-            position: absolute;
-            top: 12px;
-            left: 12px;
-            width: 34px;
-            height: 34px;
-            border-radius: 50%;
-            color: white;
-            font-weight: bold;
-            font-size: 1.1rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
-        }
-
-        /* 顏色樣式 */
-        .bg-green { background-color: var(--color-green); }
-        .bg-blue { background-color: var(--color-blue); }
-        .bg-red { background-color: var(--color-red); }
-        .bg-white { background-color: #78909c; }
-
-        /* 卡牌文字內容 */
-        .card-info {
-            padding: 16px;
-        }
-
-        .card-header {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.8rem;
-            color: #7f8c8d;
-            margin-bottom: 6px;
-        }
-
-        .type-badge {
-            padding: 1px 6px;
-            border-radius: 4px;
-            font-weight: bold;
-            color: white;
-        }
-
-        .card-title-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 12px;
-        }
-
-        .card-name {
-            font-size: 1.25rem;
-            font-weight: bold;
-            margin: 0;
-        }
-
-        .trait-badge {
-            background: #e0e0e0;
-            font-size: 0.8rem;
-            padding: 3px 8px;
-            border-radius: 12px;
-            color: #424242;
-        }
-
-        /* 戰鬥力 */
-        .card-power-row {
-            display: flex;
-            background: #f8f9fa;
-            border-radius: 6px;
-            padding: 8px;
-            margin-bottom: 12px;
-            border: 1px solid #f1f3f5;
-        }
-
-        .power-col {
-            flex: 1;
-            text-align: center;
-        }
-
-        .power-label {
-            font-size: 0.7rem;
-            color: #95a5a6;
-            display: block;
-        }
-
-        .power-num {
-            font-size: 1.1rem;
-            font-weight: bold;
-        }
-
-        /* 效果說明 */
-        .card-effect-text {
-            font-size: 0.9rem;
-            line-height: 1.4;
-            color: #34495e;
-            border-top: 1px dashed #edf2f7;
-            padding-top: 10px;
-        }
-
-        .effect-tag {
-            color: white;
-            font-size: 0.75rem;
-            padding: 2px 5px;
-            border-radius: 4px;
-            font-weight: bold;
-            margin-right: 4px;
-            display: inline-block;
-        }
-        .tag-cutin { background-color: #ff9800; }
-        .tag-turn { background-color: #e91e63; }
-
-        /* 查無資料提示 */
-        .no-data {
-            text-align: center;
-            grid-column: 1 / -1;
-            padding: 40px;
-            color: #7f8c8d;
-            font-size: 1.1rem;
+        .stats-item {
+            background: #e2e8f0;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 14px;
         }
     </style>
 </head>
 <body>
 
-<div id="app">
-    <header>
-        <h1>名偵探柯南 TCG 卡牌資料庫</h1>
-        <p>最新卡牌資訊與即時效果查詢</p>
-    </header>
+<div class="container">
+    <h1>📅 每月當值表自動生成器</h1>
+    <p style="color: #64748b;">輸入月份與每日可用人名，系統將會以「最公平（當值次數最平均）」的原則自動分配。</p>
 
-    <div class="filter-container">
-        <input type="text" class="search-input" v-model="searchQuery" placeholder="搜尋卡名、特徵或效果關鍵字...">
-        
-        <select class="filter-select" v-model="selectedColor">
-            <option value="">所有顏色</option>
-            <option value="green">🟢 綠色</option>
-            <option value="blue">🔵 藍色</option>
-            <option value="red">🔴 紅色</option>
-            <option value="white">⚪ 白色</option>
-        </select>
-
-        <select class="filter-select" v-model="selectedType">
-            <option value="">所有種類</option>
-            <option value="角色卡">角色卡</option>
-            <option value="事件卡">事件卡</option>
-            <option value="現場卡">現場卡</option>
-        </select>
+    <div class="setup-section">
+        <label for="monthSelect">選擇當值月份：</label>
+        <input type="month" id="monthSelect" style="margin-right: 10px;">
+        <button onclick="generateSlots()">1. 生成該月時段</button>
     </div>
 
-    <div class="card-grid">
-        <div class="card-item" v-for="card in filteredCards" :key="card.id">
-            <div class="card-img-wrap">
-                <img :src="card.image" :alt="card.name">
-                <div class="cost-tag" :class="'bg-' + card.color">{{ card.cost }}</div>
-            </div>
+    <div class="input-section" id="inputSection" style="display:none;">
+        <h2>2. 輸入可用人名 (Available)</h2>
+        <p style="font-size: 14px; color: #64748b;">請用<strong>逗號 ( , ) 或空格</strong>分隔人名。例如：陳大文, 張小明, 李四</p>
+        <div id="slotsContainer"></div>
+        <button onclick="scheduleDuties()" style="background-color: #2ecc71; margin-top: 15px;">3. 開始平均分配</button>
+    </div>
 
-            <div class="card-info">
-                <div class="card-header">
-                    <span>{{ card.id }} ({{ card.rarity }})</span>
-                    <span class="type-badge" :class="'bg-' + card.color">{{ card.type }}</span>
-                </div>
+    <div class="result-section" id="resultSection" style="display:none;">
+        <h2>📋 生成結果</h2>
+        
+        <h3>📊 本月當值次數統計（檢查是否平均）：</h3>
+        <ul class="stats-list" id="statsContainer"></ul>
 
-                <div class="card-title-row">
-                    <h3 class="card-name">{{ card.name }}</h3>
-                    <span class="trait-badge" v-if="card.trait">{{ card.trait }}</span>
-                </div>
-
-                <div class="card-power-row" v-if="card.type === '角色卡'">
-                    <div class="power-col">
-                        <span class="power-label">AP</span>
-                        <span class="power-num" style="color: #c62828;">{{ card.ap }}</span>
-                    </div>
-                    <div class="power-col">
-                        <span class="power-label">LP</span>
-                        <span class="power-num" style="color: #0277bd;">{{ card.lp }}</span>
-                    </div>
-                </div>
-
-                <div class="card-effect-text">
-                    <span class="effect-tag tag-cutin" v-if="card.hasCutIn">⚡️介入</span>
-                    <span class="effect-tag tag-turn" v-if="card.hasTurnLimit">{{ card.turnLimitText }}</span>
-                    {{ card.effect }}
-                </div>
-            </div>
-        </div>
-
-        <div class="no-data" v-if="filteredCards.length === 0">
-            找不到符合條件的卡牌 🔍
-        </div>
+        <h3>📅 當值時間表：</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>日期 / 星期</th>
+                    <th>時段</th>
+                    <th>負責人</th>
+                </tr>
+            </thead>
+            <tbody id="dutyTableBody"></tbody>
+        </table>
     </div>
 </div>
 
 <script>
-    const { createApp, ref, computed } = Vue;
+    let dutySlots = [];
 
-    createApp({
-        setup() {
-            // 搜尋與篩選的雙向綁定變數
-            const searchQuery = ref('');
-            const selectedColor = ref('');
-            const selectedType = ref('');
-
-            // ==========================================
-            // 📝 未來你只需要在這裡「增加」或「修改」卡牌資料
-            // ==========================================
-            const cards = ref([
-                {
-                    id: "B10028 / 1089",
-                    rarity: "C",
-                    color: "green", // 可選: green, blue, red, white
-                    type: "角色卡",  // 可選: 角色卡, 事件卡, 現場卡
-                    cost: 2,
-                    name: "沖田總司",
-                    trait: "高校生",
-                    ap: 1000,
-                    lp: 1,
-                    hasCutIn: true,
-                    hasTurnLimit: true,
-                    turnLimitText: "自己回合中",
-                    effect: "自己現場每有１張特徵［高校生］的角色，AP+1000（在自己回合接觸期間，從手牌棄置來使用）",
-                    image: "75084666-5826-4944-b8ed-609ed3f7ef09.jpeg" // 確保圖片跟此html檔放在同個資料夾
-                }
-                // 💡 以後要加第二張卡，直接在下面貼上格式即可：
-                // ,{ id: "B10029", rarity: "R", color: "blue", type: "角色卡", ... }
-            ]);
-
-            // 核心邏輯：自動計算篩選後的卡牌清單
-            const filteredCards = computed(() => {
-                return cards.value.filter(card => {
-                    const matchesSearch = card.name.includes(searchQuery.value) || 
-                                          (card.trait && card.trait.includes(searchQuery.value)) || 
-                                          card.effect.includes(searchQuery.value);
-                    const matchesColor = selectedColor.value === '' || card.color === selectedColor.value;
-                    const matchesType = selectedType.value === '' || card.type === selectedType.value;
-                    
-                    return matchesSearch && matchesColor && matchesType;
-                });
-            });
-
-            return {
-                searchQuery,
-                selectedColor,
-                selectedType,
-                filteredCards
-            };
+    // 步驟 1: 根據月份找出所有符合條件的當值時段
+    function generateSlots() {
+        const monthInput = document.getElementById('monthSelect').value;
+        if (!monthInput) {
+            alert('請先選擇月份！');
+            return;
         }
-    }).mount('#app');
+
+        const [year, month] = monthInput.split('-').map(Number);
+        const container = document.getElementById('slotsContainer');
+        container.innerHTML = '';
+        dutySlots = [];
+
+        // 獲取該月的天數
+        const daysInMonth = new Date(year, month, 0).getDate();
+        const weekdayNames = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+
+        for (let day = 1; day <= daysInMonth; day++) {
+            const date = new Date(year, month - 1, day);
+            const weekday = date.getDay(); // 0 = 星期日, 1 = 星期一...
+
+            // 條件 A: 星期一至五 1340-1410
+            if (weekday >= 1 && weekday <= 5) {
+                dutySlots.push({
+                    dateStr: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')} (${weekdayNames[weekday]})`,
+                    timeSlot: "13:40 - 14:10",
+                    id: `${day}-1340`
+                });
+            }
+
+            // 條件 B: 星期一、三、五 1630-1700
+            if (weekday === 1 || weekday === 3 || weekday === 5) {
+                dutySlots.push({
+                    dateStr: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')} (${weekdayNames[weekday]})`,
+                    timeSlot: "16:30 - 17:00",
+                    id: `${day}-1630`
+                });
+            }
+        }
+
+        // 渲染輸入介面
+        dutySlots.forEach(slot => {
+            const div = document.createElement('div');
+            div.className = 'slot-row';
+            div.innerHTML = `
+                <div class="slot-date">${slot.dateStr}<br><small style="color:#7f8c8d;">${slot.timeSlot}</small></div>
+                <div class="slot-input">
+                    <input type="text" id="input-${slot.id}" placeholder="請輸入可用人名，例如：Alice, Bob, Chris">
+                </div>
+            `;
+            container.appendChild(div);
+        });
+
+        document.getElementById('inputSection').style.display = 'block';
+        document.getElementById('resultSection').style.display = 'none';
+        
+        // 滾動到輸入區
+        document.getElementById('inputSection').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // 步驟 3: 核心演算法 - 平均分配當值
+    function scheduleDuties() {
+        const dutyCounts = {}; // 紀錄每個人被分配的次數 { "Alice": 2, "Bob": 1 }
+        const resultSlots = [];
+
+        // 先讀取所有輸入並解析人名
+        for (let slot of dutySlots) {
+            const inputVal = document.getElementById(`input-${slot.id}`).value;
+            // 支援用廣東話/中文逗號、英文逗號或空格分隔
+            const names = inputVal.split(/[,，\s]+/).map(n => n.trim()).filter(n => n.length > 0);
+            
+            slot.availables = names;
+
+            // 初始化計數器
+            names.forEach(name => {
+                if (!dutyCounts[name]) dutyCounts[name] = 0;
+            });
+        }
+
+        // 開始逐個時段分配
+        for (let slot of dutySlots) {
+            if (slot.availables.length === 0) {
+                resultSlots.push({ ...slot, assigned: "⚠️ 無人可用 (請補填)" });
+                continue;
+            }
+
+            // 【核心公平邏輯】在今天有空的人之中，找出過去「當值次數最少」的人
+            let candidate = slot.availables[0];
+            let minCount = dutyCounts[candidate];
+
+            for (let i = 1; i < slot.availables.length; i++) {
+                const currentName = slot.availables[i];
+                if (dutyCounts[currentName] < minCount) {
+                    minCount = dutyCounts[currentName];
+                    candidate = currentName;
+                }
+            }
+
+            // 分配給該候選人，並將他的當值次數 +1
+            dutyCounts[candidate]++;
+            resultSlots.push({ ...slot, assigned: candidate });
+        }
+
+        // 渲染結果表格
+        const tbody = document.getElementById('dutyTableBody');
+        tbody.innerHTML = '';
+        resultSlots.forEach(slot => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${slot.dateStr}</td>
+                <td>${slot.timeSlot}</td>
+                <td style="font-weight:bold; color:#27ae60;">${slot.assigned}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        // 渲染統計數據（讓用戶檢查是否足夠平均）
+        const statsContainer = document.getElementById('statsContainer');
+        statsContainer.innerHTML = '';
+        for (let name in dutyCounts) {
+            const li = document.createElement('li');
+            li.className = 'stats-item';
+            li.innerHTML = `<strong>${name}</strong>: ${dutyCounts[name]} 次`;
+            statsContainer.appendChild(li);
+        }
+
+        document.getElementById('resultSection').style.display = 'block';
+        // 滾動到結果區
+        document.getElementById('resultSection').scrollIntoView({ behavior: 'smooth' });
+    }
 </script>
 
 </body>
