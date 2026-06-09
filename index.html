@@ -1,281 +1,273 @@
 <!DOCTYPE html>
-<html lang="zh-HK">
+<html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>每月當值表自動生成器</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <style>
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #f5f7fa;
-            color: #333;
-            margin: 0;
-            padding: 20px;
-        }
-        .container {
-            max-width: 1000px;
-            margin: 0 auto;
-            background: #fff;
-            padding: 30px;
-            border-radius: 8px;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-        }
-        h1, h2 {
-            color: #2c3e50;
-        }
-        .setup-section, .input-section, .result-section {
-            margin-bottom: 30px;
-            padding-bottom: 20px;
-            border-bottom: 1px solid #e2e8f0;
-        }
-        label {
-            font-weight: bold;
-            display: block;
-            margin-bottom: 8px;
-        }
-        input[type="month"] {
-            padding: 8px;
-            font-size: 16px;
-            border-radius: 4px;
-            border: 1px solid #cbd5e1;
-        }
-        button {
-            background-color: #3498db;
-            color: white;
-            border: none;
-            padding: 10px 20px;
-            font-size: 16px;
-            border-radius: 4px;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
-        button:hover {
-            background-color: #2980b9;
-        }
-        .slot-row {
-            display: flex;
-            align-items: center;
-            background: #f8fafc;
-            padding: 12px;
-            margin-bottom: 8px;
-            border-radius: 6px;
-            border-left: 4px solid #3498db;
-        }
-        .slot-date {
-            width: 250px;
-            font-weight: bold;
-        }
-        .slot-input {
-            flex-grow: 1;
-        }
-        .slot-input input {
-            width: 100%;
-            padding: 8px;
-            box-sizing: border-box;
-            border: 1px solid #cbd5e1;
-            border-radius: 4px;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 15px;
-        }
-        th, td {
-            border: 1px solid #cbd5e1;
-            padding: 12px;
-            text-align: left;
-        }
-        th {
-            background-color: #f1f5f9;
-        }
-        .stats-list {
-            list-style: none;
-            padding: 0;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 15px;
-        }
-        .stats-item {
-            background: #e2e8f0;
-            padding: 8px 15px;
-            border-radius: 20px;
-            font-size: 14px;
+        @media print {
+            .no-print { display: none; }
+            body { background: white; color: black; }
         }
     </style>
 </head>
-<body>
+<body class="bg-gray-50 min-h-screen p-4 md:p-8 text-gray-800">
 
-<div class="container">
-    <h1>📅 每月當值表自動生成器</h1>
-    <p style="color: #64748b;">輸入月份與每日可用人名，系統將會以「最公平（當值次數最平均）」的原則自動分配。</p>
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-8 text-center no-print">
+            <h1 class="text-3xl font-bold text-blue-600 mb-2">📅 每月當值表自動生成器</h1>
+            <p class="text-gray-500">輸入月份與每日可用名單，系統將自動平均分配當值人手。</p>
+        </header>
 
-    <div class="setup-section">
-        <label for="monthSelect">選擇當值月份：</label>
-        <input type="month" id="monthSelect" style="margin-right: 10px;">
-        <button onclick="generateSlots()">1. 生成該月時段</button>
-    </div>
-
-    <div class="input-section" id="inputSection" style="display:none;">
-        <h2>2. 輸入可用人名 (Available)</h2>
-        <p style="font-size: 14px; color: #64748b;">請用<strong>逗號 ( , ) 或空格</strong>分隔人名。例如：陳大文, 張小明, 李四</p>
-        <div id="slotsContainer"></div>
-        <button onclick="scheduleDuties()" style="background-color: #2ecc71; margin-top: 15px;">3. 開始平均分配</button>
-    </div>
-
-    <div class="result-section" id="resultSection" style="display:none;">
-        <h2>📋 生成結果</h2>
-        
-        <h3>📊 本月當值次數統計（檢查是否平均）：</h3>
-        <ul class="stats-list" id="statsContainer"></ul>
-
-        <h3>📅 當值時間表：</h3>
-        <table>
-            <thead>
-                <tr>
-                    <th>日期 / 星期</th>
-                    <th>時段</th>
-                    <th>負責人</th>
-                </tr>
-            </thead>
-            <tbody id="dutyTableBody"></tbody>
-        </table>
-    </div>
-</div>
-
-<script>
-    let dutySlots = [];
-
-    // 步驟 1: 根據月份找出所有符合條件的當值時段
-    function generateSlots() {
-        const monthInput = document.getElementById('monthSelect').value;
-        if (!monthInput) {
-            alert('請先選擇月份！');
-            return;
-        }
-
-        const [year, month] = monthInput.split('-').map(Number);
-        const container = document.getElementById('slotsContainer');
-        container.innerHTML = '';
-        dutySlots = [];
-
-        // 獲取該月的天數
-        const daysInMonth = new Date(year, month, 0).getDate();
-        const weekdayNames = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
-
-        for (let day = 1; day <= daysInMonth; day++) {
-            const date = new Date(year, month - 1, day);
-            const weekday = date.getDay(); // 0 = 星期日, 1 = 星期一...
-
-            // 條件 A: 星期一至五 1340-1410
-            if (weekday >= 1 && weekday <= 5) {
-                dutySlots.push({
-                    dateStr: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')} (${weekdayNames[weekday]})`,
-                    timeSlot: "13:40 - 14:10",
-                    id: `${day}-1340`
-                });
-            }
-
-            // 條件 B: 星期一、三、五 1630-1700
-            if (weekday === 1 || weekday === 3 || weekday === 5) {
-                dutySlots.push({
-                    dateStr: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')} (${weekdayNames[weekday]})`,
-                    timeSlot: "16:30 - 17:00",
-                    id: `${day}-1630`
-                });
-            }
-        }
-
-        // 渲染輸入介面
-        dutySlots.forEach(slot => {
-            const div = document.createElement('div');
-            div.className = 'slot-row';
-            div.innerHTML = `
-                <div class="slot-date">${slot.dateStr}<br><small style="color:#7f8c8d;">${slot.timeSlot}</small></div>
-                <div class="slot-input">
-                    <input type="text" id="input-${slot.id}" placeholder="請輸入可用人名，例如：Alice, Bob, Chris">
-                </div>
-            `;
-            container.appendChild(div);
-        });
-
-        document.getElementById('inputSection').style.display = 'block';
-        document.getElementById('resultSection').style.display = 'none';
-        
-        // 滾動到輸入區
-        document.getElementById('inputSection').scrollIntoView({ behavior: 'smooth' });
-    }
-
-    // 步驟 3: 核心演算法 - 平均分配當值
-    function scheduleDuties() {
-        const dutyCounts = {}; // 紀錄每個人被分配的次數 { "Alice": 2, "Bob": 1 }
-        const resultSlots = [];
-
-        // 先讀取所有輸入並解析人名
-        for (let slot of dutySlots) {
-            const inputVal = document.getElementById(`input-${slot.id}`).value;
-            // 支援用廣東話/中文逗號、英文逗號或空格分隔
-            const names = inputVal.split(/[,，\s]+/).map(n => n.trim()).filter(n => n.length > 0);
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
             
-            slot.availables = names;
+            <div class="lg:col-span-1 bg-white p-6 rounded-xl shadow-md space-y-6 no-print">
+                <h2 class="text-xl font-semibold border-b pb-2 text-gray-700">1. 基本設定</h2>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">選擇年份與月份</label>
+                    <input type="month" id="monthInput" class="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-400 outline-none">
+                </div>
 
-            // 初始化計數器
-            names.forEach(name => {
-                if (!dutyCounts[name]) dutyCounts[name] = 0;
-            });
-        }
+                <button id="initBtn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-medium py-2 px-4 rounded-md transition duration-200">
+                    載入該月工作日
+                </button>
 
-        // 開始逐個時段分配
-        for (let slot of dutySlots) {
-            if (slot.availables.length === 0) {
-                resultSlots.push({ ...slot, assigned: "⚠️ 無人可用 (請補填)" });
-                continue;
-            }
+                <hr class="border-gray-200">
 
-            // 【核心公平邏輯】在今天有空的人之中，找出過去「當值次數最少」的人
-            let candidate = slot.availables[0];
-            let minCount = dutyCounts[candidate];
+                <h2 class="text-xl font-semibold border-b pb-2 text-gray-700">2. 規則說明</h2>
+                <ul class="list-disc list-inside text-sm text-gray-600 space-y-1">
+                    <li><b>一至五 1340-1410</b>：每節需 5 人</li>
+                    <li><b>一、三、五 1630-1700</b>：每節需 5 人</li>
+                    <li><b>平均分配機制</b>：系統會優先挑選當月「當值次數最少」的人。</li>
+                </ul>
+                
+                <button id="generateBtn" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-md transition duration-200 shadow hidden">
+                    🎲 產生當值表
+                </button>
+            </div>
 
-            for (let i = 1; i < slot.availables.length; i++) {
-                const currentName = slot.availables[i];
-                if (dutyCounts[currentName] < minCount) {
-                    minCount = dutyCounts[currentName];
-                    candidate = currentName;
+            <div class="lg:col-span-2 space-y-8">
+                
+                <div id="inputPanel" class="bg-white p-6 rounded-xl shadow-md hidden no-print">
+                    <h2 class="text-xl font-semibold mb-4 text-gray-700">3. 輸入每日 Available 名單 (用逗號或空格隔開)</h2>
+                    <div id="daysContainer" class="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
+                        </div>
+                </div>
+
+                <div id="resultPanel" class="bg-white p-6 rounded-xl shadow-md hidden">
+                    <div class="flex justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold text-gray-700">📋 生成結果</h2>
+                        <button onclick="window.print()" class="no-print bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-1 rounded text-sm font-medium">
+                            🖨️ 列印 / 儲存 PDF
+                        </button>
+                    </div>
+                    
+                    <div class="mb-6 p-4 bg-blue-50 rounded-lg no-print">
+                        <h3 class="font-medium text-blue-800 mb-2">📊 當月當值次數統計（檢查是否平均）：</h3>
+                        <div id="statsContainer" class="flex flex-wrap gap-2"></div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse border border-gray-300 text-left text-sm">
+                            <thead>
+                                <tr class="bg-gray-100 text-gray-700">
+                                    <th class="border border-gray-300 p-3 w-32">日期 (星期)</th>
+                                    <th class="border border-gray-300 p-3">時段 13:40 - 14:10 (5人)</th>
+                                    <th class="border border-gray-300 p-3">時段 16:30 - 17:00 (5人)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="resultTableBody">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 設定預設月份為下個月
+        const now = new Date();
+        const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+        document.getElementById('monthInput').value = nextMonth.toISOString().slice(0, 7);
+
+        let workDays = [];
+
+        // 初始化月份，篩選出星期一至五的工作日
+        document.getElementById('initBtn').addEventListener('click', () => {
+            const monthVal = document.getElementById('monthInput').value;
+            if (!monthVal) return alert('請選擇月份！');
+
+            const [year, month] = monthVal.split('-').map(Number);
+            const date = new Date(year, month - 1, 1);
+            workDays = [];
+
+            while (date.getMonth() === month - 1) {
+                const dayOfWeek = date.getDay(); // 0:日, 1:一, ..., 6:六
+                if (dayOfWeek >= 1 && dayOfWeek <= 5) {
+                    workDays.push({
+                        dateStr: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+                        dayOfWeek: dayOfWeek,
+                        dayName: ['日', '一', '二', '三', '四', '五', '六'][dayOfWeek]
+                    });
                 }
+                date.setDate(date.getDate() + 1);
             }
 
-            // 分配給該候選人，並將他的當值次數 +1
-            dutyCounts[candidate]++;
-            resultSlots.push({ ...slot, assigned: candidate });
-        }
-
-        // 渲染結果表格
-        const tbody = document.getElementById('dutyTableBody');
-        tbody.innerHTML = '';
-        resultSlots.forEach(slot => {
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td>${slot.dateStr}</td>
-                <td>${slot.timeSlot}</td>
-                <td style="font-weight:bold; color:#27ae60;">${slot.assigned}</td>
-            `;
-            tbody.appendChild(tr);
+            renderInputFields();
         });
 
-        // 渲染統計數據（讓用戶檢查是否足夠平均）
-        const statsContainer = document.getElementById('statsContainer');
-        statsContainer.innerHTML = '';
-        for (let name in dutyCounts) {
-            const li = document.createElement('li');
-            li.className = 'stats-item';
-            li.innerHTML = `<strong>${name}</strong>: ${dutyCounts[name]} 次`;
-            statsContainer.appendChild(li);
+        // 渲染每日名單輸入框
+        function renderInputFields() {
+            const container = document.getElementById('daysContainer');
+            container.innerHTML = '';
+
+            workDays.forEach((day, index) => {
+                const hasSession2 = [1, 3, 5].includes(day.dayOfWeek); // 只有一、三、五有第二節
+                
+                const dayDiv = document.createElement('div');
+                dayDiv.className = "p-4 bg-gray-50 rounded-lg border border-gray-200 space-y-2";
+                
+                let html = `
+                    <div class="font-bold text-blue-700">${day.dateStr} (星期${day.dayName})</div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs text-gray-500 font-medium">13:40-14:10 Available 名單：</label>
+                            <input type="text" id="s1-${index}" class="w-full p-1.5 text-sm border rounded bg-white" placeholder="例: 張三 李四 王五">
+                        </div>
+                `;
+
+                if (hasSession2) {
+                    html += `
+                        <div>
+                            <label class="block text-xs text-gray-500 font-medium">16:30-17:00 Available 名單：</label>
+                            <input type="text" id="s2-${index}" class="w-full p-1.5 text-sm border rounded bg-white" placeholder="例: 張三 李四 趙六">
+                        </div>
+                    `;
+                } else {
+                    html += `
+                        <div class="flex items-center text-xs text-gray-400 italic pt-5">
+                            下午無當值時段
+                        </div>
+                    `;
+                }
+
+                html += `</div>`;
+                dayDiv.innerHTML = html;
+                container.appendChild(dayDiv);
+            });
+
+            document.getElementById('inputPanel').classList.remove('hidden');
+            document.getElementById('generateBtn').classList.remove('hidden');
+            document.getElementById('resultPanel').classList.add('hidden'); // 隱藏上次的結果
         }
 
-        document.getElementById('resultSection').style.display = 'block';
-        // 滾動到結果區
-        document.getElementById('resultSection').scrollIntoView({ behavior: 'smooth' });
-    }
-</script>
+        // 解析輸入的人名字串為陣列
+        function parseNames(str) {
+            if (!str) return [];
+            return str.replace(/[,，、\s]+/g, ' ').trim().split(' ').filter(n => n.length > 0);
+        }
 
+        // 核心演算法：生成當值表並平均分配
+        document.getElementById('generateBtn').addEventListener('click', () => {
+            const dutyCount = {}; // 紀錄每個人被分配到的次數 {'張三': 2, '李四': 1}
+            const scheduleResult = [];
+
+            // 初始化所有輸入過的人名的計數器為 0
+            workDays.forEach((day, index) => {
+                const s1Names = parseNames(document.getElementById(`s1-${index}`).value);
+                s1Names.forEach(name => { if (!dutyCount[name]) dutyCount[name] = 0; });
+
+                if ([1, 3, 5].includes(day.dayOfWeek)) {
+                    const s2Input = document.getElementById(`s2-${index}`);
+                    const s2Names = s2Input ? parseNames(s2Input.value) : [];
+                    s2Names.forEach(name => { if (!dutyCount[name]) dutyCount[name] = 0; });
+                }
+            });
+
+            // 輔助函式：從可用名單中挑選出當值次數最少的 5 個人
+            function pickFive(availableList) {
+                if (availableList.length < 5) {
+                    // 如果可用人數不足 5 人，就全部塞進去
+                    availableList.forEach(name => dutyCount[name]++);
+                    return [...availableList, `<span class="text-red-500 font-bold">(不夠 ${5 - availableList.length} 人)</span>`];
+                }
+
+                // 根據目前每個人「已被分配的總次數」進行由少到多排序（最少次數的排前面）
+                // 若次數相同，隨機打亂，避免排班僵化
+                const sorted = [...availableList].sort((a, b) => {
+                    if (dutyCount[a] === dutyCount[b]) return Math.random() - 0.5;
+                    return dutyCount[a] - dutyCount[b];
+                });
+
+                // 挑選前 5 名
+                const chosen = sorted.slice(0, 5);
+                chosen.forEach(name => dutyCount[name]++);
+                return chosen;
+            }
+
+            // 開始逐日逐節排班
+            workDays.forEach((day, index) => {
+                const s1Available = parseNames(document.getElementById(`s1-${index}`).value);
+                const s1Staff = pickFive(s1Available);
+
+                let s2Staff = ['-'];
+                if ([1, 3, 5].includes(day.dayOfWeek)) {
+                    const s2Available = parseNames(document.getElementById(`s2-${index}`).value);
+                    s2Staff = pickFive(s2Available);
+                }
+
+                scheduleResult.push({
+                    date: day.dateStr,
+                    dayName: day.dayName,
+                    s1: s1Staff,
+                    s2: s2Staff
+                });
+            });
+
+            renderResult(scheduleResult, dutyCount);
+        });
+
+        // 渲染結果與統計資訊
+        function renderResult(result, dutyCount) {
+            // 1. 渲染統計
+            const statsContainer = document.getElementById('statsContainer');
+            statsContainer.innerHTML = '';
+            
+            // 按名字排序顯示統計
+            Object.keys(dutyCount).sort().forEach(name => {
+                const badge = document.createElement('span');
+                badge.className = "bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-1 rounded-full border border-blue-200";
+                badge.innerHTML = `${name}: <b class="text-blue-600 text-sm">${dutyCount[name]}</b> 次`;
+                statsContainer.appendChild(badge);
+            });
+
+            // 2. 渲染表格
+            const tbody = document.getElementById('resultTableBody');
+            tbody.innerHTML = '';
+
+            result.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-gray-50 odd:bg-white even:bg-gray-50/50";
+                
+                const s1Text = Array.isArray(row.s1) ? row.s1.join('、') : row.s1;
+                const s2Text = Array.isArray(row.s2) ? row.s2.join('、') : row.s2;
+
+                tr.innerHTML = `
+                    <td class="border border-gray-300 p-3 font-medium">${row.date} (${row.dayName})</td>
+                    <td class="border border-gray-300 p-3 text-gray-700">${s1Text}</td>
+                    <td class="border border-gray-300 p-3 text-gray-700">${s2Text}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('resultPanel').classList.remove('hidden');
+            // 自動滾動到結果區
+            document.getElementById('resultPanel').scrollIntoView({ behavior: 'smooth' });
+        }
+    </script>
 </body>
 </html>
